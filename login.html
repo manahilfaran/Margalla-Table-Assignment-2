@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff login – Margalla Table</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="login-wrap">
+  <h1>Margalla Table</h1>
+  <p class="meta">Menu and allergen manager</p>
+  <section class="panel" aria-labelledby="lTitle">
+    <h2 id="lTitle">Staff login</h2>
+    <p class="meta">Sign in to view and manage your menu.</p>
+    <form id="loginForm" novalidate>
+      <label for="lUser">Username</label>
+      <input id="lUser" autocomplete="username" required maxlength="40">
+      <label for="lPass">Password</label>
+      <input id="lPass" type="password" autocomplete="current-password" required maxlength="100">
+      <p id="lMsg" class="err" role="alert"></p>
+      <div class="row"><button type="submit" id="lBtn">Log in</button></div>
+    </form>
+    <p class="meta">Demo accounts :<br> User: manager       |    Password: Manager#2026  <br> User: chef    |    Password: Chef#2026</p>
+  </section>
+</main>
+<script src="login.js"></script>
+</body>
+</html>
