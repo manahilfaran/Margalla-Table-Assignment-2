@@ -3,21 +3,29 @@
 const ALLERGENS=["nuts","dairy","gluten","egg","shellfish","sesame","fish"];
 const STALE=30;
 
-//  Data layer talks to the PHP server with fetch
-async function request(method, body) {
-  const res = await fetch("api/dishes.php", {
+//  Data layer: talks to the PHP server with fetch
+let csrf = "";                       // CSRF token, given to us by the server
+class AuthError extends Error {}     // thrown when the server says "401 not logged in"
+
+async function request(method, body, url = "api/dishes.php") {
+  const res = await fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
     body: body ? JSON.stringify(body) : undefined
   });
-  const data = await res.json().catch(() => ({}));
+  // Read tht the reply as text first, so a PHP crash (plain text, not JSON) is not mistaken for success
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); }
+  catch { if (res.ok) throw new Error("Server sent an unexpected reply."); }
+  if (res.status === 401) throw new AuthError(data.error || "Please log in.");
   if (!res.ok) throw new Error(data.error || "Request failed (" + res.status + ")");
   return data;
 }
 const api = {
   async list()     { return (await request("GET")).dishes; },
-  async save(d)    { throw new Error("Saving is not connected yet."); },
-  async remove(id) { throw new Error("Deleting is not connected yet."); }
+  async save(d)    { return (await request(d.id ? "PUT" : "POST", d)).dish; },
+  async remove(id) { await request("DELETE", { id }); }
 };
 
 let dishes=[];
@@ -30,9 +38,9 @@ const when=n=>n<=0?"today":n===1?"yesterday":n+" days ago";
 const old=d=>days(d.updated)>STALE;
 const chips=(el,name,sel=[])=>el.innerHTML=ALLERGENS.map(a=>`<label class="chip"><input type="checkbox" name="${name}" value="${a}"${sel.includes(a)?" checked":""}> ${a}</label>`).join("");
 const picked=name=>[...document.querySelectorAll(`input[name=${name}]:checked`)].map(c=>c.value);
-const tags=a=>a.length?a.map(x=>`<span class="tag">${x}</span>`).join(""):'<span class="meta">none</span>';
+const tags=a=>a.length?a.map(x=>`<span class="tag">${esc(x)}</span>`).join(""):'<span class="meta">none</span>';
 
-//  Overviewwing stats
+//  Overview stats
 function renderStats(){
  const s=[["Dishes on menu",dishes.length,""],["Need review (over "+STALE+" days)",dishes.filter(old).length,dishes.some(old)?"warn":""],
   ["With cross-contact notes",dishes.filter(d=>d.note).length,""],["Allergen-free dishes",dishes.filter(d=>!d.allergens.length).length,""]];
@@ -49,7 +57,7 @@ function lookup(){
  $("lkOut").innerHTML=list("Can offer","ok",ok)+list("Ask the chef first (traces)","ask",ask,d=>"traces: "+d.traces.filter(a=>avoid.includes(a)).join(", "))+list("Do not offer","no",no);
 }
 
-// Menu table to search, filter, sort
+// Menu table: search, filter, sort
 function renderMenu(){
  const q=$("search").value.trim().toLowerCase(),cat=$("cat").value,has=$("has").value,free=$("free").value,st=$("state").value,s=$("sort").value;
  const list=dishes.filter(d=>(!q||d.name.toLowerCase().includes(q)||d.ingredients.some(i=>i.includes(q)))&&(!cat||d.cat===cat)
@@ -72,13 +80,33 @@ function renderRecent(){
 }
 const renderAll=()=>{renderStats();lookup();renderMenu();renderRecent()};
 
-//  Loading from the server: loading, success, empty and error states
+//  Login redirect and user bar
+// Not logged in (or session ended): go to the separate login page
+function showLogin(expired = "") {
+  location.replace(expired ? "login.html?expired=1" : "login.html");
+}
+function setUser(name) {
+  $("whoami").textContent = "Signed in as " + name;
+  $("userbar").hidden = false;
+}
+
+$("logout").addEventListener("click", async () => {
+  try {
+    await request("POST", {}, "api/logout.php");
+    showLogin();
+  } catch (err) {
+    $("status").textContent = "Could not log out: " + err.message;
+  }
+});
+
+//  Loading from the server. loading, success, empty and error states
 async function load() {
   $("status").textContent = "Loading menu…";
   try {
     dishes = await api.list();
-    renderAll();   // renderMenusets the "Showing N of N" or empty message
+    renderAll();   // renderMenu sets the "Showing N of N" or empty message
   } catch (err) {
+    if (err instanceof AuthError) { showLogin("expired"); return; }
     dishes = [];
     renderAll();
     $("status").textContent = "Could not load the menu: " + err.message;
@@ -94,11 +122,11 @@ $("rows").addEventListener("click",async e=>{
  if(b.dataset.act==="edit")openEditor(d);
  if(b.dataset.act==="ok"){
   try{await api.save(d);await load();$("status").textContent=d.name+" marked as reviewed. Timestamp updated."}
-  catch(err){$("status").textContent="Could not mark as reviewed: "+err.message}
+  catch(err){if(err instanceof AuthError)return showLogin("expired");$("status").textContent="Could not mark as reviewed: "+err.message}
  }
  if(b.dataset.act==="del"&&confirm(`Delete ${d.name} from the menu?`)){
   try{await api.remove(d.id);await load();$("status").textContent=d.name+" deleted."}
-  catch(err){$("status").textContent="Could not delete: "+err.message}
+  catch(err){if(err instanceof AuthError)return showLogin("expired");$("status").textContent="Could not delete: "+err.message}
  }
 });
 $("csv").addEventListener("click",()=>{
@@ -109,7 +137,7 @@ $("csv").addEventListener("click",()=>{
  a.download="menu.csv";a.click();URL.revokeObjectURL(a.href);
 });
 
-//  Adding / edit dish
+//  Add / edit dish
 function openEditor(d){
  $("editForm").reset();$("eMsg").textContent="";$("eTitle").textContent=d?"Edit "+d.name:"Add dish";$("eId").value=d?d.id:"";
  if(d){$("eName").value=d.name;$("ePrice").value=d.price;$("eCat").value=d.cat;$("eIng").value=d.ingredients.join(", ");$("eNote").value=d.note}
@@ -117,6 +145,8 @@ function openEditor(d){
 }
 $("addDish").addEventListener("click",()=>openEditor());
 $("eCancel").addEventListener("click",()=>$("editor").close());
+
+// Save handler: validate in the browser, then send to the server
 $("editForm").addEventListener("submit",async e=>{e.preventDefault();
  const id=+$("eId").value||null,name=$("eName").value.trim(),ings=split($("eIng").value),all=picked("ea");
  $("eName").setCustomValidity(dishes.some(d=>d.name.toLowerCase()===name.toLowerCase()&&d.id!==id)?"A dish with this name already exists.":"");
@@ -126,7 +156,10 @@ $("editForm").addEventListener("submit",async e=>{e.preventDefault();
  try{
   await api.save({id,name,price:+$("ePrice").value,cat:$("eCat").value,allergens:all,traces:tr,ingredients:ings,note:$("eNote").value.trim()});
   $("editor").close();await load();$("status").textContent=name+" saved. Timestamp updated.";
- }catch(err){$("eMsg").textContent=err.message}
+ }catch(err){
+  if(err instanceof AuthError){$("editor").close();return showLogin("expired")}
+  $("eMsg").textContent=err.message;
+ }
 });
 
 // Counting the overview numbers up from 0 once on page load
@@ -136,5 +169,20 @@ function countUp(){
   (function f(t){const p=Math.min((t-t0)/700,1);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)});
 }
 
-// Startingg: build the allergen chips, then load the menu from the server
-(async()=>{chips($("lkChips"),"la");await load();countUp()})();
+// Start: ask the server who is logged in. if not go to login oage
+// The page stays hidden until the server confirms a login.
+(async()=>{
+ chips($("lkChips"),"la");
+ try {
+  const s = await request("GET", undefined, "api/session.php");
+  csrf = s.csrf;
+  if (!s.loggedIn) return showLogin();
+  document.body.hidden = false;
+  setUser(s.username);
+  await load();
+  countUp();
+ } catch (err) {
+  document.body.hidden = false;
+  $("status").textContent = "Could not reach the server: " + err.message;
+ }
+})();

@@ -3,13 +3,18 @@
 :root{--pine:#0e2f2a;--pine2:#164a41;--bg:#eef3f0;--card:#fff;--ink:#0b1f1c;--muted:#4d625d;--line:#cfdbd5;
   --saffron:#f2b531;--red:#c8321f;--green:#23805a;--r:14px;--gap:clamp(.8rem,2vw,1.4rem);
   --display:"Iowan Old Style",Palatino,Georgia,serif;--body:"Segoe UI",system-ui,sans-serif;color-scheme:light dark}
+
 @media (prefers-color-scheme:dark){:root{--bg:#0a1a17;--card:#122824;--ink:#e8f1ed;--muted:#9bb3ab;--line:#244039;--pine:#07211d}}
 *,*::before,*::after{box-sizing:border-box}
+
 body,h1,h2,h3,p,ul,ol,dl,fieldset{margin:0}ul,ol,fieldset{padding:0}
 body{font:1rem/1.55 var(--body);background:var(--bg);color:var(--ink)}
+
 h1,h2,h3{font-family:var(--display);line-height:1.15;text-wrap:balance}
 h2{font-size:1.6rem;margin-bottom:.6rem}h3{font-size:1.1rem}
+
 button,input,select,textarea{font:inherit;color:inherit}
+
 :focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--saffron);color:#000;padding:.5rem 1rem;z-index:9}
@@ -36,7 +41,7 @@ section{scroll-margin-top:1rem}
 label{display:block;font-weight:600;margin:.7rem 0 .25rem}
 input:not([type=checkbox]),select,textarea{width:100%;padding:.55rem .7rem;background:transparent;border:1.5px solid var(--line);border-radius:10px}
 input:focus,select:focus,textarea:focus{border-color:var(--pine2);box-shadow:0 0 0 4px rgba(242,181,49,.35);outline:0}
-select option{color:#111}
+select option{color:#cfc8c8}
 fieldset{border:0;min-width:0}legend{font-weight:700;margin-bottom:.4rem}
 .chips{display:flex;flex-wrap:wrap;gap:.5rem}
 .chip{display:inline-flex;margin:0;padding:.3rem .85rem;border:1.5px solid var(--line);border-radius:99px;font-weight:500;cursor:pointer}
@@ -173,3 +178,34 @@ dialog[open]::backdrop{animation:fade .25s ease-out}
 #menu .tablewrap{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 #menu thead th{background:var(--pine2)}
 #menu tbody tr:hover{background:rgba(242,181,49,.2)}
+
+.userbar{display:flex;justify-content:flex-end;align-items:center;gap:.8rem;padding:.5rem var(--gap)}
+.userbar[hidden]{display:none}
+
+body[hidden]{display:none}
+
+/* Login page layout */
+.login-wrap{max-width:440px;margin:3rem auto;padding:0 1rem}
+
+/* Title text sits on the photo, so make it white */
+.login-wrap > h1,
+.login-wrap > .meta{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+
+/* Blurred restaurant photo behind the login page  */
+body:has(#loginForm)::before{
+  content:"";
+  position:fixed;
+  inset:-20px;
+  z-index:-1;
+  background:
+    linear-gradient(rgba(7,33,29,.45),rgba(7,33,29,.55)),
+    url("images/restaurant.jpeg") center/cover no-repeat;
+  filter:blur(3px);
+}
+/* Translucent login card */
+.login-wrap .panel{
+  background:rgba(18,40,36,.72);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  border-color:rgba(255,255,255,.25);
+}

@@ -6,7 +6,7 @@
 <title>Margalla Table – Menu and Allergen Manager</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body hidden>
 <a class="skip" href="#menu">Skip to menu table</a>
 <header class="hero">
   <h1>Margalla Table: menu and allergen manager</h1>
@@ -25,6 +25,7 @@
   </div>
 </header>
 <p class="banner" role="note"><strong>Not medical advice.</strong> This tool only shows what staff have entered. Confirm with the chef before telling a guest a dish is safe.</p>
+<div id="userbar" class="userbar" hidden><span id="whoami"></span><button type="button" id="logout" class="ghost">Log out</button></div>
 
 <main class="shell">
   <section id="overview" aria-labelledby="ov-h"><h2 id="ov-h" class="sr">Overview</h2><div id="stats" class="stats"></div></section>
@@ -74,7 +75,9 @@
     <div class="row"><button type="submit">Save dish</button><button type="button" id="eCancel" class="ghost">Cancel</button></div>
   </form>
 </dialog>
-<footer><p>Web Development, Assignment 1. Sample data only.</p></footer>
+
+
+<footer><p>Web Development, Assignment 2. Sample data only.</p></footer>
 <script src="script.js"></script>
 </body>
 </html>
