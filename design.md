@@ -99,3 +99,21 @@ Recent changes
 - **Colour has a meaning:** Red marks allergens and "do not offer", amber marks traces and "needs review", and green marks safe.
 - **Accessibility:** Semantic landmarks, labelled inputs, keyboard-usable chips, a native `<dialog>` for the editor, `aria-live` status messages, visible focus, and `prefers-reduced-motion` support.
 - **Data freshness:** Each dish shows its last-updated time, and anything older than 30 days is flagged "Needs review".
+
+
+## 6. Update for Assignment 2
+
+Sections 1 to 5 describe the Assignment 1 design. The same user, problem, layout and visual identity are kept. What changed:
+
+| Part | Assignment 1 | Assignment 2 |
+|---|---|---|
+| Storage | `localStorage` behind an `api` object | SQLite database through PHP and PDO |
+| `api` object | `list`, `save`, `remove` use `localStorage` | The same three methods now call `api/dishes.php` with `fetch()` and async/await |
+| Users | None | Staff login with sessions. Each user sees only their own dishes. |
+| Protection | Browser validation only | Server validation, session ownership checks and CSRF tokens on every change |
+| Pages | `index.html` | `index.html` plus a separate `login.html` |
+
+**Browser:** renders the pages, validates the form, filters and sorts, runs the guest lookup and CSV export.
+**Server (PHP):** stores data, checks logins, validates again, and protects every create, update and delete.
+
+Test cases for Assignment 2 are in `TESTS.md`.
