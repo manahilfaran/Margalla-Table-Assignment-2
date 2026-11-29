@@ -1,26 +1,23 @@
-//  Structured data 
+//  Structured data
 // Dish: {id,name,price,cat,allergens[],traces[],ingredients[],note,updated(ISO)}
 const ALLERGENS=["nuts","dairy","gluten","egg","shellfish","sesame","fish"];
-const KEY="mtDishes3",STALE=30;
-const ago=n=>new Date(Date.now()-n*864e5).toISOString();
-const SEED=[
-{id:1,name:"Chicken Karahi",price:1450,cat:"Mains",allergens:["dairy"],traces:["nuts"],ingredients:["chicken","tomato","ginger","yogurt"],note:"Wok is shared with the almond korma.",updated:ago(3)},
-{id:2,name:"Palak Paneer",price:950,cat:"Mains",allergens:["dairy"],traces:[],ingredients:["spinach","paneer","cream","garlic"],note:"",updated:ago(10)},
-{id:3,name:"Chana Masala",price:700,cat:"Mains",allergens:[],traces:[],ingredients:["chickpeas","onion","tomato","coriander"],note:"",updated:ago(5)},
-{id:4,name:"Prawn Biryani",price:1750,cat:"Rice",allergens:["shellfish"],traces:["fish"],ingredients:["rice","prawns","onion","saffron"],note:"Fried onions share a fryer with fish.",updated:ago(45)},
-{id:5,name:"Almond Kheer",price:550,cat:"Desserts",allergens:["nuts","dairy"],traces:[],ingredients:["rice","milk","almond","cardamom"],note:"",updated:ago(2)},
-{id:6,name:"Garlic Naan",price:250,cat:"Breads",allergens:["gluten","dairy","egg"],traces:["sesame"],ingredients:["flour","butter","egg","garlic"],note:"Tandoor is also used for sesame bread.",updated:ago(8)},
-{id:7,name:"Sesame Tikka Wrap",price:900,cat:"Wraps",allergens:["gluten","sesame"],traces:[],ingredients:["chicken","flatbread","sesame","mint"],note:"",updated:ago(60)},
-{id:8,name:"Grilled Fish & Rice",price:1600,cat:"Rice",allergens:["fish"],traces:["shellfish"],ingredients:["fish","lemon","rice","herbs"],note:"Grill is shared with prawns.",updated:ago(1)}];
+const STALE=30;
 
-//  Data layer: stand-in for a REST API 
-const api={
- async list(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}
-  localStorage.setItem(KEY,JSON.stringify(SEED));return JSON.parse(JSON.stringify(SEED))},
- async save(d){const all=await this.list();d.updated=new Date().toISOString();
-  if(d.id)all[all.findIndex(x=>x.id===d.id)]=d;else{d.id=Math.max(0,...all.map(x=>x.id))+1;all.push(d)}
-  localStorage.setItem(KEY,JSON.stringify(all))},
- async remove(id){localStorage.setItem(KEY,JSON.stringify((await this.list()).filter(d=>d.id!==id)))}
+//  Data layer talks to the PHP server with fetch
+async function request(method, body) {
+  const res = await fetch("api/dishes.php", {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Request failed (" + res.status + ")");
+  return data;
+}
+const api = {
+  async list()     { return (await request("GET")).dishes; },
+  async save(d)    { throw new Error("Saving is not connected yet."); },
+  async remove(id) { throw new Error("Deleting is not connected yet."); }
 };
 
 let dishes=[];
@@ -35,14 +32,14 @@ const chips=(el,name,sel=[])=>el.innerHTML=ALLERGENS.map(a=>`<label class="chip"
 const picked=name=>[...document.querySelectorAll(`input[name=${name}]:checked`)].map(c=>c.value);
 const tags=a=>a.length?a.map(x=>`<span class="tag">${x}</span>`).join(""):'<span class="meta">none</span>';
 
-//  Overview stats 
+//  Overviewwing stats
 function renderStats(){
  const s=[["Dishes on menu",dishes.length,""],["Need review (over "+STALE+" days)",dishes.filter(old).length,dishes.some(old)?"warn":""],
   ["With cross-contact notes",dishes.filter(d=>d.note).length,""],["Allergen-free dishes",dishes.filter(d=>!d.allergens.length).length,""]];
  $("stats").innerHTML=s.map(x=>`<article class="stat ${x[2]}"><p class="num">${x[1]}</p><p>${x[0]}</p></article>`).join("");
 }
 
-//  Guest lookup 
+//  Guest lookup
 function lookup(){
  const avoid=picked("la"),other=split($("lkOther").value);
  if(!avoid.length&&!other.length){$("lkOut").innerHTML='<p class="empty">Tick what the guest avoids to see which dishes to offer.</p>';return}
@@ -52,7 +49,7 @@ function lookup(){
  $("lkOut").innerHTML=list("Can offer","ok",ok)+list("Ask the chef first (traces)","ask",ask,d=>"traces: "+d.traces.filter(a=>avoid.includes(a)).join(", "))+list("Do not offer","no",no);
 }
 
-// Menu table: search, filter, sort 
+// Menu table to search, filter, sort
 function renderMenu(){
  const q=$("search").value.trim().toLowerCase(),cat=$("cat").value,has=$("has").value,free=$("free").value,st=$("state").value,s=$("sort").value;
  const list=dishes.filter(d=>(!q||d.name.toLowerCase().includes(q)||d.ingredients.some(i=>i.includes(q)))&&(!cat||d.cat===cat)
@@ -75,15 +72,34 @@ function renderRecent(){
 }
 const renderAll=()=>{renderStats();lookup();renderMenu();renderRecent()};
 
-//  Events 
+//  Loading from the server: loading, success, empty and error states
+async function load() {
+  $("status").textContent = "Loading menu…";
+  try {
+    dishes = await api.list();
+    renderAll();   // renderMenusets the "Showing N of N" or empty message
+  } catch (err) {
+    dishes = [];
+    renderAll();
+    $("status").textContent = "Could not load the menu: " + err.message;
+  }
+}
+
+//  Events
 $("toolbar").addEventListener("input",renderMenu);
 $("lookup").addEventListener("input",lookup);
 $("rows").addEventListener("click",async e=>{
  const b=e.target.closest("button[data-act]");if(!b)return;
  const d=dishes.find(x=>x.id===+b.dataset.id);
  if(b.dataset.act==="edit")openEditor(d);
- if(b.dataset.act==="ok"){await api.save(d);dishes=await api.list();renderAll();$("status").textContent=d.name+" marked as reviewed. Timestamp updated."}
- if(b.dataset.act==="del"&&confirm(`Delete ${d.name} from the menu?`)){await api.remove(d.id);dishes=await api.list();renderAll();$("status").textContent=d.name+" deleted."}
+ if(b.dataset.act==="ok"){
+  try{await api.save(d);await load();$("status").textContent=d.name+" marked as reviewed. Timestamp updated."}
+  catch(err){$("status").textContent="Could not mark as reviewed: "+err.message}
+ }
+ if(b.dataset.act==="del"&&confirm(`Delete ${d.name} from the menu?`)){
+  try{await api.remove(d.id);await load();$("status").textContent=d.name+" deleted."}
+  catch(err){$("status").textContent="Could not delete: "+err.message}
+ }
 });
 $("csv").addEventListener("click",()=>{
  if(!dishes.length){$("status").textContent="Nothing to export. The menu is empty.";return}
@@ -93,7 +109,7 @@ $("csv").addEventListener("click",()=>{
  a.download="menu.csv";a.click();URL.revokeObjectURL(a.href);
 });
 
-//  Add / edit dish 
+//  Adding / edit dish
 function openEditor(d){
  $("editForm").reset();$("eMsg").textContent="";$("eTitle").textContent=d?"Edit "+d.name:"Add dish";$("eId").value=d?d.id:"";
  if(d){$("eName").value=d.name;$("ePrice").value=d.price;$("eCat").value=d.cat;$("eIng").value=d.ingredients.join(", ");$("eNote").value=d.note}
@@ -107,14 +123,18 @@ $("editForm").addEventListener("submit",async e=>{e.preventDefault();
  $("eIng").setCustomValidity(ings.length?"":"Add at least one ingredient.");
  if(!e.target.checkValidity()){const bad=e.target.querySelector(":invalid");$("eMsg").textContent=bad.validationMessage;bad.focus();return}
  const tr=picked("et").filter(a=>!all.includes(a));
- await api.save({id,name,price:+$("ePrice").value,cat:$("eCat").value,allergens:all,traces:tr,ingredients:ings,note:$("eNote").value.trim()});
- dishes=await api.list();$("editor").close();renderAll();$("status").textContent=name+" saved. Timestamp updated.";
+ try{
+  await api.save({id,name,price:+$("ePrice").value,cat:$("eCat").value,allergens:all,traces:tr,ingredients:ings,note:$("eNote").value.trim()});
+  $("editor").close();await load();$("status").textContent=name+" saved. Timestamp updated.";
+ }catch(err){$("eMsg").textContent=err.message}
 });
 
-(async()=>{dishes=await api.list();chips($("lkChips"),"la");renderAll();countUp()})();
-// Counting the overview numbers up from 0 once on page load 
+// Counting the overview numbers up from 0 once on page load
 function countUp(){
  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
  document.querySelectorAll(".num").forEach(el=>{const to=+el.textContent,t0=performance.now();
   (function f(t){const p=Math.min((t-t0)/700,1);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)});
 }
+
+// Startingg: build the allergen chips, then load the menu from the server
+(async()=>{chips($("lkChips"),"la");await load();countUp()})();
